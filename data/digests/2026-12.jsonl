@@ -9,3 +9,4 @@
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"bias","weight":0.035193,"lambda":10.0,"rank":0}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"trend_linear","weight":0.187041,"lambda":10.0,"rank":1}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"trend_quad","weight":0.035423,"lambda":10.0,"rank":2}
+{"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"sin_wk_1","weight":-0.005868,"lambda":10.0,"rank":3}
