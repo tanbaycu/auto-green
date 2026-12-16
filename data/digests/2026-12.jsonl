@@ -21,3 +21,4 @@
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"lag1_log","weight":0.347053,"lambda":10.0,"rank":12}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"ma7_log","weight":0.52549,"lambda":10.0,"rank":13}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"ma30_log","weight":0.087032,"lambda":10.0,"rank":14}
+{"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"momentum_1v7","weight":-0.178437,"lambda":10.0,"rank":15}
