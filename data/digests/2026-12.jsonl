@@ -22,3 +22,4 @@
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"ma7_log","weight":0.52549,"lambda":10.0,"rank":13}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"ma30_log","weight":0.087032,"lambda":10.0,"rank":14}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"momentum_1v7","weight":-0.178437,"lambda":10.0,"rank":15}
+{"date_vn":"2026-12-17","kind":"github_radar","topic":"python","checkpoint":"afternoon","items":[{"repo":"morluto/rea","stars":502152,"lang":"TypeScript","url":"https://github.com/morluto/rea"},{"repo":"vinta/awesome-python","stars":340568,"lang":"Python","url":"https://github.com/vinta/awesome-python"},{"repo":"practical-tutorials/project-based-learning","stars":291734,"lang":"Python","url":"https://github.com/practical-tutorials/project-based-learning"},{"repo":"yt-dlp/yt-dlp","stars":216126,"lang":"Python","url":"https://github.com/yt-dlp/yt-dlp"}]}
