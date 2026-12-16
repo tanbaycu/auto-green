@@ -12,6 +12,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from tmqmc import get_vn_tz, load_config
+from tmqmc.digest import plan_commit_slices
 from tmqmc.engine import AutoGreenEngine
 from tmqmc.github_client import OfflineSyntheticAdapter, parse_public_contributions_html
 from tmqmc.linalg import (
@@ -157,14 +158,14 @@ class TestQuantitativeModels(unittest.TestCase):
         self.assertEqual(daily_seed("tanbaycu/tikhonov-markov-qmc", "2026-12-16"), daily_seed("tanbaycu/tikhonov-markov-qmc", "2026-12-16"))
         self.assertNotEqual(daily_seed("tanbaycu/tikhonov-markov-qmc", "2026-12-16"), daily_seed("tanbaycu/tikhonov-markov-qmc", "2026-12-17"))
 
-        # Activity-Aware stand-down when organic >= 12 (adaptive profile)
+        # Exogenous stand-down when organic >= 5 (stealth_light profile)
         now_afternoon = datetime(2026, 12, 16, 15, 0, 0, tzinfo=tz)
         stand_down_plan = planner.optimize_daily_plan(
             report=report,
             target_date_str="2026-12-16",
             now_dt=now_afternoon,
             tz=tz,
-            profile_name="adaptive",
+            profile_name="stealth_light",
             organic_today=15,
             mc_trials=2000,
         )
@@ -240,6 +241,80 @@ class TestQuantitativeModels(unittest.TestCase):
         self.assertEqual(parsed[1].day, "2026-12-15")
         self.assertEqual(parsed[1].count, 0)
 
+    def test_high_throughput_100_to_500_regime_and_compact_slices(self) -> None:
+        cfg = load_config(Path(__file__).resolve().parent.parent / "config.json")
+        obs = self._synthetic_periodic_series(120)
+        report = analyze_history(obs)
+        planner = MonteCarloPlanner("tanbaycu/tikhonov-markov-qmc", cfg["quant"], cfg["profiles"])
+        tz = get_vn_tz()
+
+        # Verify 30 consecutive days span 100..500 naturally even with heavy exogenous activity (250)
+        targets: list[int] = []
+        start = date(2026, 12, 1)
+        for offset in range(30):
+            d_str = (start + timedelta(days=offset)).isoformat()
+            now_dt = datetime.fromisoformat(f"{d_str}T20:19:00+07:00")
+            pl = planner.optimize_daily_plan(
+                report=report,
+                target_date_str=d_str,
+                now_dt=now_dt,
+                tz=tz,
+                profile_name="adaptive",
+                organic_today=250,
+                mc_trials=1000,
+            )
+            self.assertFalse(pl.stood_down)
+            self.assertGreaterEqual(pl.target_synthetic_today, 100)
+            self.assertLessEqual(pl.target_synthetic_today, 500)
+            targets.append(pl.target_synthetic_today)
+
+        self.assertGreaterEqual(max(targets) - min(targets), 150)
+
+        # Verify 210 morning commits at 08:23 VN remain strictly increasing & <= 08:23
+        t_morning = datetime(2026, 12, 16, 8, 23, 0, tzinfo=tz)
+        ts_210 = sample_session_timestamps(
+            target_date_str="2026-12-16",
+            count=210,
+            seed=777,
+            tz=tz,
+            max_dt=t_morning,
+        )
+        self.assertEqual(len(ts_210), 210)
+        for i, dt in enumerate(ts_210):
+            self.assertLessEqual(dt, t_morning)
+            if i > 0:
+                self.assertGreater(dt, ts_210[i - 1])
+
+        # Verify 220 slices have 0 duplicate messages and compact O(1) stratum JSON (< 2048 bytes)
+        plan_220 = planner.optimize_daily_plan(
+            report=report,
+            target_date_str="2026-12-16",
+            now_dt=datetime(2026, 12, 16, 20, 19, 0, tzinfo=tz),
+            tz=tz,
+            profile_name="adaptive",
+            forced_commits=220,
+            mc_trials=1000,
+        )
+        adapter = OfflineSyntheticAdapter(end_date_str="2026-12-16")
+        digest = adapter.fetch_tech_digest(cfg["digest_topics"], "2026-12-16")
+        slices = plan_commit_slices(
+            plan=plan_220,
+            report=report,
+            digest=digest,
+            user="tanbaycu",
+            updated_vn=datetime(2026, 12, 16, 20, 19, 0, tzinfo=tz),
+            audit_14d=[(o.day, o.count) for o in obs[-14:]],
+            used_messages=set(),
+        )
+        self.assertEqual(len(slices), 220)
+        self.assertEqual(len({s.message for s in slices}), 220)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            slices[100].apply_fn(root)
+            st_file = root / "data" / "telemetry" / "qmc_stratum_state.json"
+            self.assertTrue(st_file.exists())
+            self.assertLess(st_file.stat().st_size, 2048)
+
 
 class TestEndToEndTempGitRepo(unittest.TestCase):
     def test_backfill_and_today_apply_in_isolated_git_repo(self) -> None:
@@ -259,7 +334,12 @@ class TestEndToEndTempGitRepo(unittest.TestCase):
             )
             (repo / "LAST_UPDATED.txt").write_text("legacy\n", encoding="utf-8")
             subprocess.run(["git", "add", "."], cwd=tmp, check=True, capture_output=True)
-            subprocess.run(["git", "commit", "-m", "chore: initial"], cwd=tmp, check=True, capture_output=True)
+            init_env = {
+                **__import__("os").environ,
+                "GIT_AUTHOR_DATE": "2026-09-01T10:00:00+07:00",
+                "GIT_COMMITTER_DATE": "2026-09-01T10:00:00+07:00",
+            }
+            subprocess.run(["git", "commit", "-m", "chore: initial"], cwd=tmp, env=init_env, check=True, capture_output=True)
 
             adapter = OfflineSyntheticAdapter(
                 end_date_str="2026-12-16",

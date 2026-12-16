@@ -13,6 +13,7 @@ from .digest import CommitSlice, plan_commit_slices, render_artifacts_to_disk
 from .git_ops import (
     LocalGitLedger,
     commit_with_timestamp,
+    ensure_local_git_identity,
     get_local_commits_by_vn_date,
     pull_rebase_and_push,
     retire_legacy_log,
@@ -443,6 +444,9 @@ class AutoGreenEngine:
         entries: list[PlannedCommitEntry] = []
         retired_sha: str | None = None
 
+        if apply and execution_queue:
+            ensure_local_git_identity(self.repo_dir, author_name, author_email)
+
         if apply and execution_queue and self.config.get("retire_legacy_log", True):
             first_ts = execution_queue[0][0].timestamps_vn[0] - timedelta(seconds=10)
             retired_sha = retire_legacy_log(
@@ -464,6 +468,7 @@ class AutoGreenEngine:
                         dt_vn=ts_vn,
                         author_name=author_name,
                         author_email=author_email,
+                        configure_identity=False,
                     )
                 entries.append(
                     PlannedCommitEntry(

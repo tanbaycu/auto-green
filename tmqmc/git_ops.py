@@ -6,9 +6,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, tzinfo
 import os
 from pathlib import Path
+import re
 import subprocess
 import time
 from typing import Sequence
+
+_COMMIT_SHA_RE = re.compile(r"\[[^\]]+\s+([0-9a-f]{7,40})\]")
 
 
 @dataclass
@@ -86,9 +89,11 @@ def commit_with_timestamp(
     dt_vn: datetime,
     author_name: str,
     author_email: str,
+    configure_identity: bool = True,
 ) -> str | None:
     """Stage `rel_paths` and commit with explicit ISO +07:00 GIT_AUTHOR_DATE/GIT_COMMITTER_DATE."""
-    ensure_local_git_identity(repo_dir, author_name, author_email)
+    if configure_identity:
+        ensure_local_git_identity(repo_dir, author_name, author_email)
     existing = [p for p in rel_paths if (repo_dir / p).exists()]
     if not existing:
         return None
@@ -96,11 +101,6 @@ def commit_with_timestamp(
     add_proc = _run_git(repo_dir, ["add", "--", *existing])
     if add_proc.returncode != 0:
         raise RuntimeError(f"git add failed: {add_proc.stderr.strip()}")
-
-    diff_check = _run_git(repo_dir, ["diff", "--cached", "--quiet"])
-    if diff_check.returncode == 0:
-        # No staged change
-        return None
 
     iso_ts = dt_vn.isoformat(timespec="seconds")
     commit_env = {
@@ -111,12 +111,19 @@ def commit_with_timestamp(
         "GIT_AUTHOR_DATE": iso_ts,
         "GIT_COMMITTER_DATE": iso_ts,
     }
-    c_proc = _run_git(repo_dir, ["commit", "-m", message], env_extra=commit_env)
+    c_proc = _run_git(
+        repo_dir,
+        ["commit", "--no-gpg-sign", "--no-verify", "-m", message],
+        env_extra=commit_env,
+    )
     if c_proc.returncode != 0:
+        combined = f"{c_proc.stdout}\n{c_proc.stderr}".lower()
+        if "nothing to commit" in combined or "nothing added to commit" in combined or "no changes added to commit" in combined:
+            return None
         raise RuntimeError(f"git commit failed: {c_proc.stderr.strip() or c_proc.stdout.strip()}")
 
-    sha_proc = _run_git(repo_dir, ["rev-parse", "--short", "HEAD"])
-    return sha_proc.stdout.strip() if sha_proc.returncode == 0 else "committed"
+    m = _COMMIT_SHA_RE.search(c_proc.stdout)
+    return m.group(1) if m else "committed"
 
 
 def retire_legacy_log(

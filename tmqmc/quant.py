@@ -537,13 +537,13 @@ def sample_session_timestamps(
         return ()
 
     d = date.fromisoformat(target_date_str)
-    day_start = datetime.combine(d, time(8, 15, 0), tzinfo=tz)
-    day_end = datetime.combine(d, time(23, 20, 0), tzinfo=tz)
+    day_start = datetime.combine(d, time(6, 15, 0), tzinfo=tz)
+    day_end = datetime.combine(d, time(23, 35, 0), tzinfo=tz)
 
-    lo = max(day_start, min_dt + timedelta(seconds=35)) if min_dt is not None else day_start
+    lo = max(day_start, min_dt + timedelta(seconds=15)) if min_dt is not None else day_start
     hi = min(day_end, max_dt) if max_dt is not None else day_end
 
-    # If the run fires before 08:15 VN, allow early morning session starting at 00:15 VN
+    # If the run fires before 06:15 VN, allow early session starting at 00:15 VN
     if hi <= lo and max_dt is not None:
         early_floor = datetime.combine(d, time(0, 15, 0), tzinfo=tz)
         if min_dt is not None:
@@ -563,11 +563,12 @@ def sample_session_timestamps(
 
     rng = random.Random(seed ^ (count * 0x9E3779B1))
 
-    # Build 1..3 realistic coding sessions inside [lo, hi]
+    # Build 1..4 realistic coding/compute sessions inside [lo, hi]
     raw_windows = [
-        (datetime.combine(d, time(8, 15, 0), tzinfo=tz), datetime.combine(d, time(11, 45, 0), tzinfo=tz)),
-        (datetime.combine(d, time(13, 30, 0), tzinfo=tz), datetime.combine(d, time(17, 30, 0), tzinfo=tz)),
-        (datetime.combine(d, time(19, 30, 0), tzinfo=tz), datetime.combine(d, time(23, 20, 0), tzinfo=tz)),
+        (datetime.combine(d, time(6, 15, 0), tzinfo=tz), datetime.combine(d, time(8, 30, 0), tzinfo=tz)),
+        (datetime.combine(d, time(8, 45, 0), tzinfo=tz), datetime.combine(d, time(12, 0, 0), tzinfo=tz)),
+        (datetime.combine(d, time(13, 30, 0), tzinfo=tz), datetime.combine(d, time(17, 45, 0), tzinfo=tz)),
+        (datetime.combine(d, time(19, 15, 0), tzinfo=tz), datetime.combine(d, time(23, 35, 0), tzinfo=tz)),
     ]
     clipped: list[tuple[int, int]] = []
     for w_start, w_end in raw_windows:
@@ -680,28 +681,56 @@ class MonteCarloPlanner:
         wk_scale = float(profile.get("weekend_scale", 0.7))
         max_c = max(min_c, int(round(raw_max_c * (wk_scale if is_weekend else 1.0))))
         stand_down = int(profile.get("exogenous_threshold", profile.get("organic_stand_down", 12)))
+        deflate_exog = bool(profile.get("deflate_by_exogenous", stand_down < 1000))
 
-        # Ridge target anchored smoothly between historical forecast and profile scale
+        # Markov-Regime Quantile Anchor blended with Weekly PCA rhythm & Ridge momentum
         ridge_pred_raw = report.ridge.forecast_7d[0] if report.ridge.forecast_7d else float(min_c + max_c) / 2.0
-        profile_mid = 0.5 * (min_c + max_c)
-        # Blend empirical rhythm (weekday ratio from PCA) with profile operating band
+        fitted_mean = (
+            math.fsum(report.ridge.fitted_counts) / len(report.ridge.fitted_counts)
+            if report.ridge.fitted_counts
+            else ridge_pred_raw
+        )
+        ridge_ratio = min(max((ridge_pred_raw + 1.0) / (fitted_mean + 1.0), 0.75), 1.30)
+
         wk_means = report.pca.weekday_means
         overall_wk_mean = (math.fsum(wk_means) / 7.0) if wk_means and math.fsum(wk_means) > 0 else 1.0
         wk_rel = (wk_means[wd] / overall_wk_mean) if wk_means and overall_wk_mean > 0 else 1.0
-        wk_rel = min(max(wk_rel, 0.55), 1.45)
-
-        target_log_anchor = _log1p_safe(min(max_c * 1.15, max(min_c, profile_mid * wk_rel)))
-        # Incorporate Ridge trend signal gently
-        ridge_z = _log1p_safe(ridge_pred_raw)
-        blended_z = 0.72 * target_log_anchor + 0.28 * min(ridge_z, _log1p_safe(max_c * 1.4))
-        sigma_z = max(0.22, min(0.85, report.ridge.residual_std_log))
-        inv_2var = 0.5 / (sigma_z * sigma_z)
+        wk_rel = min(max(wk_rel, 0.75), 1.25)
 
         prev_state = report.markov.current_state
         p_row = report.markov.transition_matrix[prev_state]
         thresholds = report.markov.thresholds
         recent_counts = [o.count for o in report.observations[-3:]]
         recent_flat = len(recent_counts) >= 2 and (max(recent_counts) - min(recent_counts) <= 1)
+
+        rng_regime = random.Random(seed)
+        # Draw today's Markov stratum s* weighted by empirical transition row P[prev_state, :]
+        u_state = rng_regime.random()
+        cum = 0.0
+        chosen_stratum = 2
+        for s_i, prob_i in enumerate(p_row):
+            cum += prob_i
+            if u_state <= cum:
+                chosen_stratum = s_i
+                break
+
+        regime_bands = (
+            (0.00, 0.24),
+            (0.16, 0.44),
+            (0.36, 0.66),
+            (0.58, 0.86),
+            (0.76, 1.00),
+        )
+        band_lo, band_hi = regime_bands[chosen_stratum]
+        q_pos = band_lo + rng_regime.random() * (band_hi - band_lo)
+        base_regime_count = min_c + q_pos * (max_c - min_c)
+        # Apply gentle multiplicative PCA + Ridge momentum modulation within [min_c, max_c]
+        mod_factor = 0.84 + 0.08 * wk_rel + 0.08 * ridge_ratio
+        regime_anchor = min(float(max_c), max(float(min_c), base_regime_count * mod_factor))
+        blended_z = _log1p_safe(regime_anchor)
+
+        sigma_z = max(0.22, min(0.85, report.ridge.residual_std_log))
+        inv_2var = 0.5 / (sigma_z * sigma_z)
 
         # Stratified Quasi-Monte Carlo search over Halton low-discrepancy points
         offset_idx = (seed % 4096) + 1
@@ -712,8 +741,7 @@ class MonteCarloPlanner:
 
         # Precompute lookup for candidate synthetic counts in [min_c, max_c] + fast QMC scan
         span_c = max(1, max_c - min_c + 1)
-        rng_jitter = random.Random(seed)
-        daily_jitter = rng_jitter.uniform(-0.18, 0.18)
+        daily_jitter = rng_regime.uniform(-0.06, 0.06)
 
         # Inline fast Halton evaluation over `trials` micro-trials
         for k in range(trials):
@@ -759,18 +787,19 @@ class MonteCarloPlanner:
             if cand_c > max_c:
                 cand_c = max_c
 
-            total_cand = organic_today + cand_c
+            total_cand = (organic_today + cand_c) if deflate_exog else cand_c
             z_cand = math.log1p(total_cand)
-            eps_sample = _inv_norm_approx(u3) * (0.14 * sigma_z)
+            eps_sample = _inv_norm_approx(u3) * (0.08 * sigma_z)
 
-            # 1) Ridge regression fidelity loss
+            # 1) Ridge-Markov regime fidelity loss
             diff_z = (z_cand - (blended_z + daily_jitter + eps_sample))
             loss_ridge = diff_z * diff_z * inv_2var
 
-            # 2) Markov transition negative log-likelihood
+            # 2) Markov transition negative log-likelihood (scaled gently when high-throughput band is wide)
             s_cand = MarkovActivityChain.classify(total_cand, thresholds)
             prob_trans = p_row[s_cand]
-            loss_markov = -0.35 * math.log(max(1e-6, prob_trans))
+            markov_wt = 0.35 if deflate_exog else 0.10
+            loss_markov = -markov_wt * math.log(max(1e-6, prob_trans))
 
             # 3) Anti-bot entropy & session realism penalty
             loss_antibot = 0.0
@@ -786,7 +815,7 @@ class MonteCarloPlanner:
                 best_mix = u1
                 best_disp = u2
 
-        # Activity-Aware organic stand-down & forced override
+        # Exogenous stand-down & forced override
         stood_down = False
         if forced_commits is not None:
             target_synthetic = max(0, int(forced_commits))
@@ -796,8 +825,8 @@ class MonteCarloPlanner:
             optimal_total = organic_today
             stood_down = True
         else:
-            if organic_today > 0 and not is_backfill:
-                # Deflate synthetic volume smoothly when organic activity already occurred
+            if deflate_exog and organic_today > 0 and not is_backfill:
+                # Deflate volume smoothly when exogenous activity already occurred
                 optimal_total = max(best_c, organic_today)
                 deflated = max(0, best_c - int(round(organic_today * 0.75)))
                 target_synthetic = min(max_c, deflated)
@@ -871,8 +900,9 @@ class MonteCarloPlanner:
             if report.ridge.forecast_7d
             else 0.5 * (min_c + max_c)
         )
-        anchor_z = _log1p_safe(min(max_c, max(min_c, 0.65 * (0.5 * (min_c + max_c)) + 0.35 * fc_mean)))
-        sigma_z = max(0.22, min(0.85, report.ridge.residual_std_log))
+        mid_c = 0.5 * (min_c + max_c)
+        anchor_z = _log1p_safe(min(max_c, max(min_c, 0.85 * mid_c + 0.15 * min(max_c, max(min_c, fc_mean)))))
+        sigma_z = max(0.32, min(0.85, report.ridge.residual_std_log))
         inv_2var = 0.5 / (sigma_z * sigma_z)
 
         P = report.markov.transition_matrix
@@ -922,7 +952,7 @@ class MonteCarloPlanner:
                 i5 //= 5
                 f5 *= 0.2
 
-            z_draw = anchor_z + _inv_norm_approx(u0) * (0.45 * sigma_z)
+            z_draw = anchor_z + _inv_norm_approx(u0) * (0.65 * sigma_z)
             c_draw = max(min_c, min(max_c, int(round(math.expm1(max(0.0, z_draw))))))
             # Weekend-adjusted horizon mean projection
             eff_weekend = (5.0 + 2.0 * wk_scale) / 7.0
@@ -953,11 +983,11 @@ class MonteCarloPlanner:
         var_d = max(0.0, (sum_daily_sq / trials) - mean_d * mean_d)
         mc_se = math.sqrt(var_d / trials)
 
-        # Implied log10 size of combined Markov state paths (5^H) * intra-day 96-slot partitions
+        # Implied log10 size of combined Markov state paths (5^H) * intraday 960-minute partitions
         comb_paths = 5 ** horizon_days
-        avg_k = max(1, min(48, int(round(mean_d))))
+        avg_k = max(1, min(480, int(round(mean_d))))
         log10_slot_comb = (
-            math.lgamma(97) - math.lgamma(avg_k + 1) - math.lgamma(97 - avg_k)
+            math.lgamma(961) - math.lgamma(avg_k + 1) - math.lgamma(961 - avg_k)
         ) / math.log(10.0)
         session_exp = horizon_days * (math.log10(5.0) + log10_slot_comb)
 

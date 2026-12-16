@@ -20,31 +20,35 @@
   },
   "profiles": {
     "adaptive": {
-      "min_commits": 2,
-      "max_commits": 16,
-      "exogenous_threshold": 12,
-      "weekend_scale": 0.65,
+      "min_commits": 100,
+      "max_commits": 500,
+      "exogenous_threshold": 999999,
+      "deflate_by_exogenous": false,
+      "weekend_scale": 0.84,
       "rest_day_prob": 0.0
     },
     "stealth_light": {
       "min_commits": 1,
       "max_commits": 6,
       "exogenous_threshold": 5,
+      "deflate_by_exogenous": true,
       "weekend_scale": 0.55,
       "rest_day_prob": 0.0
     },
     "sprint": {
-      "min_commits": 10,
-      "max_commits": 28,
-      "exogenous_threshold": 25,
-      "weekend_scale": 0.8,
+      "min_commits": 250,
+      "max_commits": 500,
+      "exogenous_threshold": 999999,
+      "deflate_by_exogenous": false,
+      "weekend_scale": 0.9,
       "rest_day_prob": 0.0
     },
     "fortress": {
-      "min_commits": 4,
-      "max_commits": 20,
-      "exogenous_threshold": 999,
-      "weekend_scale": 0.75,
+      "min_commits": 150,
+      "max_commits": 400,
+      "exogenous_threshold": 999999,
+      "deflate_by_exogenous": false,
+      "weekend_scale": 0.85,
       "rest_day_prob": 0.0
     }
   },

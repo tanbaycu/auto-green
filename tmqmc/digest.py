@@ -12,6 +12,7 @@ import re
 from typing import Any, Callable, Sequence
 
 from .github_client import RepoSignal, StorySignal, TechDigestPayload
+from .linalg import halton_point
 from .quant import DailyPlan, QuantReport, SimulationSummary
 from .svg import DAY_NAMES, STATE_SHORT, render_telemetry_svg
 
@@ -123,11 +124,16 @@ def build_model_snapshot(
     }
 
 
-def _append_jsonl_record(jsonl_path: Path, record: dict[str, Any]) -> None:
+def _append_jsonl_record(jsonl_path: Path, record: dict[str, Any], max_lines: int = 120) -> None:
     jsonl_path.parent.mkdir(parents=True, exist_ok=True)
     line = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
-    with jsonl_path.open("a", encoding="utf-8", newline="\n") as fh:
-        fh.write(line + "\n")
+    existing: list[str] = []
+    if jsonl_path.exists():
+        existing = [ln for ln in jsonl_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    existing.append(line)
+    if len(existing) > max_lines:
+        existing = existing[-max_lines:]
+    jsonl_path.write_text("\n".join(existing) + "\n", encoding="utf-8", newline="\n")
 
 
 def _upsert_ledger_csv(
@@ -646,32 +652,70 @@ def plan_commit_slices(
     else:
         need_prefix = k if plan.is_backfill else (k - 1)
         selected = candidates[:need_prefix]
-        # If k exceeds built-in candidate count (e.g. forced_commits=40), append fine-grained QMC stratum snapshots
+        # High-throughput O(1) compact stratum state (< 500 bytes/commit) for 100..500 daily slices
+        stratum_rel = "data/telemetry/qmc_stratum_state.json"
+        stratum_domains = (
+            ("quant(halton)", "evaluate low-discrepancy quadrature block"),
+            ("quant(tikhonov)", "project L2-regularized harmonic residual"),
+            ("quant(ergodic)", "propagate 5-state Dirichlet-Markov lattice"),
+            ("quant(hotelling)", "sample weekly covariance deflation basis"),
+            ("quant(hawkes)", "update clustered point-process intensity"),
+            ("quant(spectral)", "verify eigen-gap mixing bound"),
+            ("quant(quadrature)", "record stratified estimator variance"),
+            ("data(assimilation)", "checkpoint longitudinal state slice"),
+        )
+        stratum_seed_base = (sum(ord(ch) for ch in f"{date_vn}:{tag_prefix}") * 131) % 10000 + 1
         stratum = 1
         while len(selected) < need_prefix:
             s_idx = stratum
-            msg_s = f"quant(stratum:{s_idx:02d}): archive QMC trajectory quantile slice ({date_vn})"
+            scope, verb = stratum_domains[(s_idx - 1) % len(stratum_domains)]
+            u_pt = halton_point(stratum_seed_base + s_idx, 4)
+            fc_val = r.forecast_7d[(s_idx - 1) % len(r.forecast_7d)]
+            ergodic_exp = sum(i * prob for i, prob in enumerate(m.stationary_dist))
+            hawkes_lam = round(0.85 + plan.hawkes_dispersion * (1.2 + u_pt[2]), 5)
+            msg_s = (
+                f"{scope}: {verb} #{s_idx:03d}/{k} "
+                f"(u={u_pt[0]:.4f}, gap={m.spectral_gap:.3f}, {date_vn})"
+            )
 
-            def _make_stratum_writer(st_num: int) -> Callable[[Path], None]:
+            def _make_stratum_writer(
+                st_num: int,
+                h_vec: tuple[float, ...],
+                fc_v: float,
+                erg_v: float,
+                hwk_v: float,
+                dom_scope: str,
+            ) -> Callable[[Path], None]:
                 def _write(root: Path) -> None:
-                    _append_jsonl_record(
-                        root / jsonl_rel,
-                        {
-                            "date_vn": date_vn,
-                            "kind": "qmc_stratum",
-                            "stratum": st_num,
-                            "trials": plan.mc_trials,
-                            "checkpoint": tag_prefix,
-                            "horizon_fc": round(r.forecast_7d[(st_num - 1) % len(r.forecast_7d)], 3),
-                        },
+                    payload = {
+                        "date_vn": date_vn,
+                        "checkpoint": tag_prefix,
+                        "profile": plan.profile_name,
+                        "domain": dom_scope,
+                        "stratum": st_num,
+                        "batch_size": k,
+                        "mc_trials": plan.mc_trials,
+                        "halton_u4": [round(x, 6) for x in h_vec],
+                        "tikhonov_proj": round(fc_v * (0.94 + 0.12 * h_vec[1]), 4),
+                        "ergodic_expectation": round(erg_v, 5),
+                        "spectral_gap": round(m.spectral_gap, 5),
+                        "hawkes_intensity": hwk_v,
+                        "best_loss": round(plan.best_loss, 5),
+                    }
+                    sp = root / stratum_rel
+                    sp.parent.mkdir(parents=True, exist_ok=True)
+                    sp.write_text(
+                        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8",
+                        newline="\n",
                     )
                 return _write
 
             selected.append(
                 CommitSlice(
                     message=_dedupe_message(msg_s, local_used, date_vn, len(selected) + 1),
-                    rel_paths=(jsonl_rel,),
-                    apply_fn=_make_stratum_writer(s_idx),
+                    rel_paths=(stratum_rel,),
+                    apply_fn=_make_stratum_writer(s_idx, u_pt, fc_val, ergodic_exp, hawkes_lam, scope),
                 )
             )
             stratum += 1
