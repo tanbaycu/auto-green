@@ -8,3 +8,4 @@
 {"date_vn":"2026-12-17","kind":"qmc_optimization","profile":"adaptive","checkpoint":"morning","trials":25000,"best_loss":0.26853,"session_mix":0.5667,"hawkes_dispersion":0.5485}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"bias","weight":0.035193,"lambda":10.0,"rank":0}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"trend_linear","weight":0.187041,"lambda":10.0,"rank":1}
+{"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"trend_quad","weight":0.035423,"lambda":10.0,"rank":2}
