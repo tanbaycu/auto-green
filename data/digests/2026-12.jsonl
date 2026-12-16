@@ -15,3 +15,4 @@
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"cos_wk_2","weight":0.039095,"lambda":10.0,"rank":6}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"sin_wk_3","weight":0.029901,"lambda":10.0,"rank":7}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"cos_wk_3","weight":0.034168,"lambda":10.0,"rank":8}
+{"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"sin_month","weight":0.006923,"lambda":10.0,"rank":9}
