@@ -1,0 +1,57 @@
+{
+  "github_user": "tanbaycu",
+  "git_author_name": "tanbaycu",
+  "git_author_email": "166855109+tanbaycu@users.noreply.github.com",
+  "repo_full_name": "tanbaycu/tikhonov-markov-qmc",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "default_profile": "adaptive",
+  "continuity_lookback_days": 14,
+  "retire_legacy_log": true,
+  "quant": {
+    "ridge_lambda_grid": [0.001, 0.01, 0.1, 0.5, 2.0, 10.0, 25.0],
+    "markov_alpha": 0.25,
+    "horizon_days": 28,
+    "mc_trials": 25000,
+    "checkpoint_ratios": {
+      "morning": 0.42,
+      "afternoon": 0.78,
+      "evening": 1.0
+    }
+  },
+  "profiles": {
+    "adaptive": {
+      "min_commits": 2,
+      "max_commits": 16,
+      "exogenous_threshold": 12,
+      "weekend_scale": 0.65,
+      "rest_day_prob": 0.0
+    },
+    "stealth_light": {
+      "min_commits": 1,
+      "max_commits": 6,
+      "exogenous_threshold": 5,
+      "weekend_scale": 0.55,
+      "rest_day_prob": 0.0
+    },
+    "sprint": {
+      "min_commits": 10,
+      "max_commits": 28,
+      "exogenous_threshold": 25,
+      "weekend_scale": 0.8,
+      "rest_day_prob": 0.0
+    },
+    "fortress": {
+      "min_commits": 4,
+      "max_commits": 20,
+      "exogenous_threshold": 999,
+      "weekend_scale": 0.75,
+      "rest_day_prob": 0.0
+    }
+  },
+  "digest_topics": [
+    "python",
+    "typescript",
+    "machine-learning",
+    "rust"
+  ]
+}

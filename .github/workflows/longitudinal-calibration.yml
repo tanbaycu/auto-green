@@ -1,0 +1,94 @@
+name: Longitudinal Corpus Calibration & QMC Assimilation
+
+on:
+  schedule:
+    # Three off-peak UTC+07:00 assimilation windows
+    - cron: '23 01 * * *' # 08:23 UTC+7
+    - cron: '37 07 * * *' # 14:37 UTC+7
+    - cron: '19 13 * * *' # 20:19 UTC+7
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Calibration mode'
+        type: choice
+        default: 'auto'
+        options:
+          - auto
+          - backfill
+          - force_today
+          - simulate
+      profile:
+        description: 'Sampling regime'
+        type: choice
+        default: 'adaptive'
+        options:
+          - adaptive
+          - stealth_light
+          - sprint
+          - fortress
+      backfill_days:
+        description: 'Temporal continuity lookback window (days)'
+        type: string
+        default: '14'
+      forced_commits:
+        description: 'Optional fixed batch size override (blank for QMC optimal)'
+        type: string
+        default: ''
+      mc_trials:
+        description: 'Halton Quasi-Monte Carlo evaluations (e.g. 25000 - 1000000)'
+        type: string
+        default: '25000'
+      dry_run:
+        description: 'Evaluate model and print Step Summary without writing'
+        type: boolean
+        default: false
+
+concurrency:
+  group: tmqmc-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  longitudinal-calibration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Longitudinal Observatory (500-commit audit window)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 500
+          ref: main
+
+      - name: Setup Python 3.12 (zero external dependencies)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Assimilate Longitudinal Series & Recalibrate Tikhonov-Markov Model
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_MODE: ${{ inputs.mode || 'auto' }}
+          INPUT_PROFILE: ${{ inputs.profile || 'adaptive' }}
+          INPUT_BACKFILL_DAYS: ${{ inputs.backfill_days || '14' }}
+          INPUT_FORCED_COMMITS: ${{ inputs.forced_commits || '' }}
+          INPUT_MC_TRIALS: ${{ inputs.mc_trials || '25000' }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          set -euo pipefail
+          ARGS=(
+            --mode "$INPUT_MODE"
+            --profile "$INPUT_PROFILE"
+            --backfill-days "$INPUT_BACKFILL_DAYS"
+            --trials "$INPUT_MC_TRIALS"
+          )
+          if [ -n "$INPUT_FORCED_COMMITS" ]; then
+            ARGS+=(--forced-commits "$INPUT_FORCED_COMMITS")
+          fi
+          if [ "$INPUT_DRY_RUN" = "true" ] || [ "$INPUT_MODE" = "simulate" ]; then
+            ARGS+=(--dry-run)
+          else
+            ARGS+=(--apply --push)
+          fi
+          python -m tmqmc run "${ARGS[@]}"
