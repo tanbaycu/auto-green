@@ -60,3 +60,4 @@
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"sin_wk_1","weight":-0.008839,"lambda":10.0,"rank":3}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"cos_wk_1","weight":0.057293,"lambda":10.0,"rank":4}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"sin_wk_2","weight":-0.095925,"lambda":10.0,"rank":5}
+{"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"cos_wk_2","weight":0.043092,"lambda":10.0,"rank":6}
