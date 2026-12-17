@@ -32,3 +32,4 @@
 {"date_vn":"2026-12-17","kind":"qmc_optimization","profile":"adaptive","checkpoint":"afternoon","trials":25000,"best_loss":0.07235,"session_mix":0.6867,"hawkes_dispersion":0.445}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"bias","weight":0.034083,"lambda":10.0,"rank":0}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"trend_linear","weight":0.191093,"lambda":10.0,"rank":1}
+{"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"trend_quad","weight":0.047704,"lambda":10.0,"rank":2}
