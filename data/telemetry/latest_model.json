@@ -1,51 +1,51 @@
 {
   "schema_version": "2.0",
   "github_user": "tanbaycu",
-  "updated_at_vn": "2026-12-17T14:25:20.506598+07:00",
+  "updated_at_vn": "2026-12-17T21:34:39.404296+07:00",
   "calendar_source": "github-graphql",
   "sample_days": 369,
   "ridge_harmonic": {
     "best_lambda": 10.0,
     "cv_rmse_by_lambda": {
-      "0.001": 0.85387,
-      "0.01": 0.82032,
-      "0.1": 0.68432,
-      "0.5": 0.58079,
-      "2.0": 0.50465,
-      "10.0": 0.44777,
-      "25.0": 0.4745
+      "0.001": 0.85431,
+      "0.01": 0.8209,
+      "0.1": 0.68593,
+      "0.5": 0.58414,
+      "2.0": 0.50944,
+      "10.0": 0.45429,
+      "25.0": 0.4819
     },
-    "r2": 0.86548,
-    "r2_log": 0.89945,
-    "rmse": 45.2266,
-    "mae": 22.5637,
-    "residual_std_log": 0.76845,
+    "r2": 0.85559,
+    "r2_log": 0.89915,
+    "rmse": 47.1771,
+    "mae": 23.1,
+    "residual_std_log": 0.77025,
     "weights": {
-      "bias": 0.034083,
-      "trend_linear": 0.191093,
-      "trend_quad": 0.047704,
-      "sin_wk_1": -0.007443,
-      "cos_wk_1": 0.059551,
-      "sin_wk_2": -0.097997,
-      "cos_wk_2": 0.041214,
-      "sin_wk_3": 0.02672,
-      "cos_wk_3": 0.03349,
-      "sin_month": 0.009112,
-      "cos_month": 0.066539,
-      "is_weekend": 0.063373,
-      "lag1_log": 0.346131,
-      "ma7_log": 0.523741,
-      "ma30_log": 0.088731,
-      "momentum_1v7": -0.17761
+      "bias": 0.032996,
+      "trend_linear": 0.19472,
+      "trend_quad": 0.058421,
+      "sin_wk_1": -0.008839,
+      "cos_wk_1": 0.057293,
+      "sin_wk_2": -0.095925,
+      "cos_wk_2": 0.043092,
+      "sin_wk_3": 0.023902,
+      "cos_wk_3": 0.032889,
+      "sin_month": 0.011059,
+      "cos_month": 0.068759,
+      "is_weekend": 0.06281,
+      "lag1_log": 0.345304,
+      "ma7_log": 0.522173,
+      "ma30_log": 0.090211,
+      "momentum_1v7": -0.176869
     },
     "forecast_7d": [
-      161.84,
-      188.63,
-      203.03,
-      162.15,
-      171.02,
-      195.02,
-      168.18
+      190.38,
+      210.96,
+      227.7,
+      184.03,
+      196.93,
+      228.24,
+      202.5
     ]
   },
   "markov_chain": {
@@ -54,23 +54,23 @@
       132.0,
       260.0
     ],
-    "current_state": 3,
-    "current_state_label": "L3",
+    "current_state": 4,
+    "current_state_label": "L4",
     "state_counts": [
       108,
       69,
       62,
-      66,
-      64
+      65,
+      65
     ],
     "stationary_dist": [
-      0.270106,
-      0.176219,
-      0.163824,
-      0.197151,
-      0.192699
+      0.267945,
+      0.174813,
+      0.162311,
+      0.194045,
+      0.200887
     ],
-    "spectral_gap": 0.06651,
+    "spectral_gap": 0.066904,
     "horizon_days": 28,
     "combinatorial_trajectories": 37252902984619140625,
     "transition_matrix": [
@@ -92,8 +92,8 @@
         0.16206,
         0.14625,
         0.58893,
-        0.09881,
-        0.00395
+        0.083,
+        0.01976
       ],
       [
         0.00377,
@@ -112,39 +112,39 @@
     ],
     "horizon_matrix": [
       [
-        0.30236,
-        0.19656,
-        0.17447,
-        0.16935,
-        0.15726
+        0.3004,
+        0.19528,
+        0.17295,
+        0.1657,
+        0.16567
       ],
       [
-        0.30198,
-        0.19632,
-        0.17434,
-        0.16969,
-        0.15768
+        0.30001,
+        0.19503,
+        0.17282,
+        0.16604,
+        0.16609
       ],
       [
-        0.2872,
-        0.187,
-        0.16947,
-        0.18242,
-        0.17391
+        0.28498,
+        0.18555,
+        0.16789,
+        0.17917,
+        0.1824
       ],
       [
-        0.23163,
-        0.15195,
-        0.15113,
-        0.23031,
-        0.23498
+        0.23027,
+        0.15106,
+        0.14996,
+        0.22695,
+        0.24177
       ],
       [
-        0.22058,
-        0.14498,
-        0.14748,
-        0.23983,
-        0.24712
+        0.21938,
+        0.14419,
+        0.14639,
+        0.23646,
+        0.25358
       ]
     ]
   },
@@ -198,29 +198,29 @@
   "daily_plan": {
     "target_date": "2026-12-17",
     "profile": "adaptive",
-    "checkpoint": "afternoon",
-    "organic_today": 130,
-    "already_synthetic_today": 101,
-    "target_synthetic_today": 257,
-    "due_now": 100,
+    "checkpoint": "evening",
+    "organic_today": 203,
+    "already_synthetic_today": 201,
+    "target_synthetic_today": 459,
+    "due_now": 258,
     "stood_down": false,
     "mc_trials": 25000,
-    "best_loss": 0.07235
+    "best_loss": 0.02615
   },
   "simulation": {
     "trials": 25000,
     "horizon_days": 28,
     "combinatorial_state_space": 37252902984619140625,
-    "session_partition_log10": 7226.45,
-    "mean_daily": 299.752,
+    "session_partition_log10": 7254.92,
+    "mean_daily": 303.156,
     "p10_p50_p90_daily": [
-      300.0,
-      395.0,
+      304.0,
+      401.0,
       500.0
     ],
-    "mean_horizon_total": 8009.32,
-    "best_realism_loss": 0.13123,
-    "elapsed_seconds": 0.1054
+    "mean_horizon_total": 8100.3,
+    "best_realism_loss": 0.09144,
+    "elapsed_seconds": 0.1354
   },
   "audit_14d_vn": [
     {
@@ -277,7 +277,7 @@
     },
     {
       "date": "2026-12-17",
-      "count": 331
+      "count": 662
     }
   ]
 }
