@@ -70,3 +70,4 @@
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"ma7_log","weight":0.522173,"lambda":10.0,"rank":13}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"ma30_log","weight":0.090211,"lambda":10.0,"rank":14}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"momentum_1v7","weight":-0.176869,"lambda":10.0,"rank":15}
+{"date_vn":"2026-12-18","kind":"github_radar","topic":"python","checkpoint":"morning","items":[{"repo":"morluto/rea","stars":502727,"lang":"TypeScript","url":"https://github.com/morluto/rea"},{"repo":"practical-tutorials/project-based-learning","stars":291767,"lang":"Python","url":"https://github.com/practical-tutorials/project-based-learning"},{"repo":"yt-dlp/yt-dlp","stars":216252,"lang":"Python","url":"https://github.com/yt-dlp/yt-dlp"},{"repo":"tensorflow/tensorflow","stars":200210,"lang":"C++","url":"https://github.com/tensorflow/tensorflow"}]}
