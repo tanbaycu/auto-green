@@ -55,3 +55,4 @@
 {"date_vn":"2026-12-17","kind":"weekly_pca","weeks":52,"eigenvalues":[102250.787,4123.827],"pc1":[0.3095,0.3714,0.3694,0.4133,0.387,0.4255,0.358],"pc2":[-0.4313,-0.3839,-0.3491,0.5518,0.0922,0.4576,-0.1493]}
 {"date_vn":"2026-12-17","kind":"qmc_optimization","profile":"adaptive","checkpoint":"evening","trials":25000,"best_loss":0.02615,"session_mix":0.6287,"hawkes_dispersion":0.5782}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"bias","weight":0.032996,"lambda":10.0,"rank":0}
+{"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"trend_linear","weight":0.19472,"lambda":10.0,"rank":1}
