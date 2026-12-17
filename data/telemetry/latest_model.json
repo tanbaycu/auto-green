@@ -1,51 +1,51 @@
 {
   "schema_version": "2.0",
   "github_user": "tanbaycu",
-  "updated_at_vn": "2026-12-17T21:34:39.404296+07:00",
+  "updated_at_vn": "2026-12-18T01:30:29.191353+07:00",
   "calendar_source": "github-graphql",
   "sample_days": 369,
   "ridge_harmonic": {
     "best_lambda": 10.0,
     "cv_rmse_by_lambda": {
-      "0.001": 0.85431,
-      "0.01": 0.8209,
-      "0.1": 0.68593,
-      "0.5": 0.58414,
-      "2.0": 0.50944,
-      "10.0": 0.45429,
-      "25.0": 0.4819
+      "0.001": 0.85673,
+      "0.01": 0.82349,
+      "0.1": 0.68977,
+      "0.5": 0.59002,
+      "2.0": 0.51691,
+      "10.0": 0.46357,
+      "25.0": 0.49206
     },
-    "r2": 0.85559,
-    "r2_log": 0.89915,
-    "rmse": 47.1771,
-    "mae": 23.1,
-    "residual_std_log": 0.77025,
+    "r2": 0.82572,
+    "r2_log": 0.89866,
+    "rmse": 52.8447,
+    "mae": 23.865,
+    "residual_std_log": 0.77275,
     "weights": {
-      "bias": 0.032996,
-      "trend_linear": 0.19472,
-      "trend_quad": 0.058421,
-      "sin_wk_1": -0.008839,
-      "cos_wk_1": 0.057293,
-      "sin_wk_2": -0.095925,
-      "cos_wk_2": 0.043092,
-      "sin_wk_3": 0.023902,
-      "cos_wk_3": 0.032889,
-      "sin_month": 0.011059,
-      "cos_month": 0.068759,
-      "is_weekend": 0.06281,
-      "lag1_log": 0.345304,
-      "ma7_log": 0.522173,
-      "ma30_log": 0.090211,
-      "momentum_1v7": -0.176869
+      "bias": 0.032032,
+      "trend_linear": 0.197939,
+      "trend_quad": 0.067931,
+      "sin_wk_1": -0.010077,
+      "cos_wk_1": 0.05529,
+      "sin_wk_2": -0.094086,
+      "cos_wk_2": 0.044759,
+      "sin_wk_3": 0.021401,
+      "cos_wk_3": 0.032355,
+      "sin_month": 0.012788,
+      "cos_month": 0.070729,
+      "is_weekend": 0.062311,
+      "lag1_log": 0.34457,
+      "ma7_log": 0.520782,
+      "ma30_log": 0.091525,
+      "momentum_1v7": -0.176212
     },
     "forecast_7d": [
-      190.38,
-      210.96,
-      227.7,
-      184.03,
-      196.93,
-      228.24,
-      202.5
+      219.79,
+      232.86,
+      251.94,
+      205.75,
+      222.99,
+      262.13,
+      238.46
     ]
   },
   "markov_chain": {
@@ -196,37 +196,33 @@
     }
   },
   "daily_plan": {
-    "target_date": "2026-12-17",
+    "target_date": "2026-12-18",
     "profile": "adaptive",
-    "checkpoint": "evening",
-    "organic_today": 203,
-    "already_synthetic_today": 201,
-    "target_synthetic_today": 459,
-    "due_now": 258,
+    "checkpoint": "morning",
+    "organic_today": 0,
+    "already_synthetic_today": 0,
+    "target_synthetic_today": 496,
+    "due_now": 209,
     "stood_down": false,
     "mc_trials": 25000,
-    "best_loss": 0.02615
+    "best_loss": 0.02658
   },
   "simulation": {
     "trials": 25000,
     "horizon_days": 28,
     "combinatorial_state_space": 37252902984619140625,
-    "session_partition_log10": 7254.92,
-    "mean_daily": 303.156,
+    "session_partition_log10": 7292.05,
+    "mean_daily": 306.571,
     "p10_p50_p90_daily": [
-      304.0,
-      401.0,
+      309.0,
+      407.0,
       500.0
     ],
-    "mean_horizon_total": 8100.3,
-    "best_realism_loss": 0.09144,
-    "elapsed_seconds": 0.1354
+    "mean_horizon_total": 8191.65,
+    "best_realism_loss": 0.09143,
+    "elapsed_seconds": 0.0847
   },
   "audit_14d_vn": [
-    {
-      "date": "2026-12-04",
-      "count": 210
-    },
     {
       "date": "2026-12-05",
       "count": 169
@@ -277,7 +273,11 @@
     },
     {
       "date": "2026-12-17",
-      "count": 662
+      "count": 663
+    },
+    {
+      "date": "2026-12-18",
+      "count": 209
     }
   ]
 }
