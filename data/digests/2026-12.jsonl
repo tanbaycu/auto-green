@@ -69,3 +69,4 @@
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"lag1_log","weight":0.345304,"lambda":10.0,"rank":12}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"ma7_log","weight":0.522173,"lambda":10.0,"rank":13}
 {"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"ma30_log","weight":0.090211,"lambda":10.0,"rank":14}
+{"date_vn":"2026-12-17","kind":"ridge_feature_trace","feature":"momentum_1v7","weight":-0.176869,"lambda":10.0,"rank":15}
