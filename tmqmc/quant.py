@@ -513,6 +513,8 @@ def commits_due_now(
     force_full: bool = False,
 ) -> tuple[str, int]:
     """Compute idempotent incremental commits due at the current daily checkpoint."""
+    if not force_full and now_dt.hour < 6:
+        return "quiet_hours", 0
     cp = checkpoint_name(now_dt)
     if target_today <= 0:
         return cp, 0
@@ -680,8 +682,9 @@ class MonteCarloPlanner:
         raw_max_c = int(profile["max_commits"])
         wk_scale = float(profile.get("weekend_scale", 0.7))
         max_c = max(min_c, int(round(raw_max_c * (wk_scale if is_weekend else 1.0))))
-        stand_down = int(profile.get("exogenous_threshold", profile.get("organic_stand_down", 12)))
-        deflate_exog = bool(profile.get("deflate_by_exogenous", stand_down < 1000))
+        total_daily_ceiling = int(profile.get("total_daily_ceiling", 200))
+        stand_down = int(profile.get("exogenous_threshold", profile.get("organic_stand_down", total_daily_ceiling)))
+        deflate_exog = bool(profile.get("deflate_by_exogenous", True))
 
         # Markov-Regime Quantile Anchor blended with Weekly PCA rhythm & Ridge momentum
         ridge_pred_raw = report.ridge.forecast_7d[0] if report.ridge.forecast_7d else float(min_c + max_c) / 2.0
@@ -704,22 +707,27 @@ class MonteCarloPlanner:
         recent_flat = len(recent_counts) >= 2 and (max(recent_counts) - min(recent_counts) <= 1)
 
         rng_regime = random.Random(seed)
-        # Draw today's Markov stratum s* weighted by empirical transition row P[prev_state, :]
+        # Mean-reverting ergodic mixture prevents L4->L4 lock-in near max_c
+        pi_dist = report.markov.stationary_dist
+        mix_raw = [0.45 * pi_dist[s] + 0.35 * p_row[s] + 0.04 for s in range(5)]
+        mix_sum = math.fsum(mix_raw) or 1.0
+        mix_probs = [w / mix_sum for w in mix_raw]
+
         u_state = rng_regime.random()
         cum = 0.0
         chosen_stratum = 2
-        for s_i, prob_i in enumerate(p_row):
+        for s_i, prob_i in enumerate(mix_probs):
             cum += prob_i
             if u_state <= cum:
                 chosen_stratum = s_i
                 break
 
         regime_bands = (
-            (0.00, 0.24),
-            (0.16, 0.44),
-            (0.36, 0.66),
-            (0.58, 0.86),
-            (0.76, 1.00),
+            (0.00, 0.22),
+            (0.15, 0.42),
+            (0.32, 0.62),
+            (0.52, 0.80),
+            (0.72, 1.00),
         )
         band_lo, band_hi = regime_bands[chosen_stratum]
         q_pos = band_lo + rng_regime.random() * (band_hi - band_lo)
@@ -787,7 +795,7 @@ class MonteCarloPlanner:
             if cand_c > max_c:
                 cand_c = max_c
 
-            total_cand = (organic_today + cand_c) if deflate_exog else cand_c
+            total_cand = cand_c
             z_cand = math.log1p(total_cand)
             eps_sample = _inv_norm_approx(u3) * (0.08 * sigma_z)
 
@@ -795,11 +803,10 @@ class MonteCarloPlanner:
             diff_z = (z_cand - (blended_z + daily_jitter + eps_sample))
             loss_ridge = diff_z * diff_z * inv_2var
 
-            # 2) Markov transition negative log-likelihood (scaled gently when high-throughput band is wide)
+            # 2) Markov transition negative log-likelihood
             s_cand = MarkovActivityChain.classify(total_cand, thresholds)
-            prob_trans = p_row[s_cand]
-            markov_wt = 0.35 if deflate_exog else 0.10
-            loss_markov = -markov_wt * math.log(max(1e-6, prob_trans))
+            prob_trans = mix_probs[s_cand]
+            loss_markov = -0.15 * math.log(max(1e-6, prob_trans))
 
             # 3) Anti-bot entropy & session realism penalty
             loss_antibot = 0.0
@@ -815,25 +822,26 @@ class MonteCarloPlanner:
                 best_mix = u1
                 best_disp = u2
 
-        # Exogenous stand-down & forced override
+        # Hard daily total ceiling & exogenous stand-down
         stood_down = False
         if forced_commits is not None:
             target_synthetic = max(0, int(forced_commits))
             optimal_total = organic_today + target_synthetic
-        elif not is_backfill and organic_today >= stand_down:
-            target_synthetic = 0
-            optimal_total = organic_today
-            stood_down = True
         else:
-            if deflate_exog and organic_today > 0 and not is_backfill:
-                # Deflate volume smoothly when exogenous activity already occurred
-                optimal_total = max(best_c, organic_today)
+            hard_cap = min(200, total_daily_ceiling)
+            remaining_ceiling = hard_cap if is_backfill else max(0, hard_cap - organic_today)
+            if (not is_backfill and organic_today >= stand_down) or remaining_ceiling == 0:
+                target_synthetic = 0
+                optimal_total = organic_today
+                stood_down = True
+            elif deflate_exog and organic_today > 0 and not is_backfill:
                 deflated = max(0, best_c - int(round(organic_today * 0.75)))
-                target_synthetic = min(max_c, deflated)
-                if organic_today + target_synthetic < min_c:
-                    target_synthetic = max(0, min_c - organic_today)
+                if organic_today + deflated < min_c:
+                    deflated = max(0, min_c - organic_today)
+                target_synthetic = min(max_c, remaining_ceiling, deflated)
+                optimal_total = organic_today + target_synthetic
             else:
-                target_synthetic = max(min_c, min(max_c, best_c))
+                target_synthetic = min(max_c, remaining_ceiling, max(min_c, best_c))
                 optimal_total = organic_today + target_synthetic
 
         cp, due = commits_due_now(

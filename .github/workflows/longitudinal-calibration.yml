@@ -2,10 +2,10 @@ name: Longitudinal Corpus Calibration & QMC Assimilation
 
 on:
   schedule:
-    # Three off-peak UTC+07:00 assimilation windows
-    - cron: '23 01 * * *' # 08:23 UTC+7
-    - cron: '37 07 * * *' # 14:37 UTC+7
-    - cron: '19 13 * * *' # 20:19 UTC+7
+    # Three off-peak UTC+07:00 assimilation windows (evening 6h49m before VN midnight)
+    - cron: '17 00 * * *' # 07:17 UTC+7
+    - cron: '29 05 * * *' # 12:29 UTC+7
+    - cron: '11 10 * * *' # 17:11 UTC+7
   workflow_dispatch:
     inputs:
       mode:

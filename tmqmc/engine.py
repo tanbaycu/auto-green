@@ -87,17 +87,26 @@ class AutoGreenEngine:
             return now_override.astimezone(self.tz) if now_override.tzinfo else now_override.replace(tzinfo=self.tz)
         return datetime.now(self.tz)
 
-    def _fit_report(self) -> tuple[QuantReport, str]:
+    def _fit_report(
+        self,
+        exclude_from_date: str | None = None,
+    ) -> tuple[QuantReport, list[DailyObservation], str]:
+        """Fit quantitative pipeline strictly on closed historical days (< exclude_from_date)."""
         user = self.config.get("github_user", "tanbaycu")
-        obs, src = self.adapter.fetch_contribution_calendar(user)
+        raw_obs, src = self.adapter.fetch_contribution_calendar(user)
+        hist_obs = raw_obs
+        if exclude_from_date is not None:
+            closed = [o for o in raw_obs if o.day < exclude_from_date]
+            if len(closed) >= 7:
+                hist_obs = closed
         qcfg = self.config.get("quant", {})
         report = analyze_history(
-            observations=obs,
+            observations=hist_obs,
             ridge_lambda_grid=qcfg.get("ridge_lambda_grid", (0.001, 0.01, 0.1, 0.5, 2.0, 10.0, 25.0)),
             markov_alpha=float(qcfg.get("markov_alpha", 0.25)),
             horizon_days=int(qcfg.get("horizon_days", 28)),
         )
-        return report, src
+        return report, raw_obs, src
 
     @staticmethod
     def build_audit_window(
@@ -159,11 +168,11 @@ class AutoGreenEngine:
         now_dt = self._now(now_override)
         today_str = now_dt.date().isoformat()
         prof = profile_name or self.config.get("default_profile", "adaptive")
-        report, cal_src = self._fit_report()
+        report, raw_obs, cal_src = self._fit_report(exclude_from_date=today_str)
         lookback = int(self.config.get("continuity_lookback_days", self.config.get("backfill_lookback_days", 14)))
         ledger = get_local_commits_by_vn_date(self.repo_dir, self.tz, since_days=max(45, lookback + 10))
-        audit_14 = self.build_audit_window(report.observations, ledger, today_str, lookback_days=14)
-        organic = self._compute_organic_today(report.observations, ledger, today_str)
+        audit_14 = self.build_audit_window(raw_obs, ledger, today_str, lookback_days=14)
+        organic = self._compute_organic_today(raw_obs, ledger, today_str)
 
         today_plan = self.planner.optimize_daily_plan(
             report=report,
@@ -198,14 +207,15 @@ class AutoGreenEngine:
         now_override: datetime | None = None,
     ) -> tuple[QuantReport, SimulationSummary, str]:
         now_dt = self._now(now_override)
+        today_str = now_dt.date().isoformat()
         prof = profile_name or self.config.get("default_profile", "adaptive")
-        report, cal_src = self._fit_report()
+        report, _, cal_src = self._fit_report(exclude_from_date=today_str)
         sim = self.planner.run_deep_simulation(
             report=report,
             profile_name=prof,
             trials=trials,
             horizon_days=horizon_days,
-            today_str=now_dt.date().isoformat(),
+            today_str=today_str,
         )
         return report, sim, cal_src
 
@@ -222,10 +232,10 @@ class AutoGreenEngine:
         trials = int(mc_trials or self.config.get("quant", {}).get("mc_trials", 25000))
         horizon = int(self.config.get("quant", {}).get("horizon_days", 28))
 
-        report, cal_src = self._fit_report()
+        report, raw_obs, cal_src = self._fit_report(exclude_from_date=today_str)
         ledger = get_local_commits_by_vn_date(self.repo_dir, self.tz, since_days=45)
-        audit_14 = self.build_audit_window(report.observations, ledger, today_str, lookback_days=14)
-        organic = self._compute_organic_today(report.observations, ledger, today_str)
+        audit_14 = self.build_audit_window(raw_obs, ledger, today_str, lookback_days=14)
+        organic = self._compute_organic_today(raw_obs, ledger, today_str)
         today_plan = self.planner.optimize_daily_plan(
             report=report,
             target_date_str=today_str,
@@ -313,9 +323,9 @@ class AutoGreenEngine:
         trials = int(mc_trials or self.config.get("quant", {}).get("mc_trials", 25000))
         horizon = int(self.config.get("quant", {}).get("horizon_days", 28))
 
-        report, cal_src = self._fit_report()
+        report, raw_obs, cal_src = self._fit_report(exclude_from_date=today_str)
         ledger = get_local_commits_by_vn_date(self.repo_dir, self.tz, since_days=max(45, lookback + 10))
-        audit_14 = self.build_audit_window(report.observations, ledger, today_str, lookback_days=14)
+        audit_14 = self.build_audit_window(raw_obs, ledger, today_str, lookback_days=14)
         sim = self.planner.run_deep_simulation(
             report=report,
             profile_name=prof,
@@ -359,7 +369,7 @@ class AutoGreenEngine:
         # 1) Self-healing backfill for any zero-contribution past UTC+7 days
         if mode in ("auto", "backfill"):
             missing_dates = self.detect_backfill_dates(
-                observations=report.observations,
+                observations=raw_obs,
                 ledger=ledger,
                 today_vn_str=today_str,
                 lookback_days=lookback,
@@ -399,7 +409,7 @@ class AutoGreenEngine:
         # 2) Today's progressive session plan
         today_plan: DailyPlan | None = None
         if mode in ("auto", "force_today"):
-            organic_today = self._compute_organic_today(report.observations, ledger, today_str)
+            organic_today = self._compute_organic_today(raw_obs, ledger, today_str)
             already_today = ledger.counts_by_vn_date.get(today_str, 0)
             today_plan = self.planner.optimize_daily_plan(
                 report=report,

@@ -241,79 +241,120 @@ class TestQuantitativeModels(unittest.TestCase):
         self.assertEqual(parsed[1].day, "2026-12-15")
         self.assertEqual(parsed[1].count, 0)
 
-    def test_high_throughput_100_to_500_regime_and_compact_slices(self) -> None:
+    def test_hard_200_ceiling_and_compact_slices(self) -> None:
         cfg = load_config(Path(__file__).resolve().parent.parent / "config.json")
         obs = self._synthetic_periodic_series(120)
         report = analyze_history(obs)
         planner = MonteCarloPlanner("tanbaycu/tikhonov-markov-qmc", cfg["quant"], cfg["profiles"])
         tz = get_vn_tz()
 
-        # Verify 30 consecutive days span 100..500 naturally even with heavy exogenous activity (250)
-        targets: list[int] = []
+        # 1) Across 30 consecutive days with 0 exogenous activity, targets span [25, 165] naturally
+        targets_zero_exog: list[int] = []
         start = date(2026, 12, 1)
         for offset in range(30):
             d_str = (start + timedelta(days=offset)).isoformat()
-            now_dt = datetime.fromisoformat(f"{d_str}T20:19:00+07:00")
+            now_dt = datetime.fromisoformat(f"{d_str}T17:15:00+07:00")
             pl = planner.optimize_daily_plan(
                 report=report,
                 target_date_str=d_str,
                 now_dt=now_dt,
                 tz=tz,
                 profile_name="adaptive",
-                organic_today=250,
+                organic_today=0,
                 mc_trials=1000,
             )
             self.assertFalse(pl.stood_down)
-            self.assertGreaterEqual(pl.target_synthetic_today, 100)
-            self.assertLessEqual(pl.target_synthetic_today, 500)
-            targets.append(pl.target_synthetic_today)
+            self.assertGreaterEqual(pl.target_synthetic_today, 25)
+            self.assertLessEqual(pl.target_synthetic_today, 165)
+            targets_zero_exog.append(pl.target_synthetic_today)
 
-        self.assertGreaterEqual(max(targets) - min(targets), 150)
+        self.assertGreaterEqual(max(targets_zero_exog) - min(targets_zero_exog), 60)
 
-        # Verify 210 morning commits at 08:23 VN remain strictly increasing & <= 08:23
-        t_morning = datetime(2026, 12, 16, 8, 23, 0, tzinfo=tz)
-        ts_210 = sample_session_timestamps(
-            target_date_str="2026-12-16",
-            count=210,
-            seed=777,
-            tz=tz,
-            max_dt=t_morning,
-        )
-        self.assertEqual(len(ts_210), 210)
-        for i, dt in enumerate(ts_210):
-            self.assertLessEqual(dt, t_morning)
-            if i > 0:
-                self.assertGreater(dt, ts_210[i - 1])
+        # 2) With exogenous activity from other repos (0..300), total NEVER exceeds 200
+        for exog in (0, 50, 120, 175, 200, 260, 300):
+            pl = planner.optimize_daily_plan(
+                report=report,
+                target_date_str="2026-12-17",
+                now_dt=datetime(2026, 12, 17, 17, 15, 0, tzinfo=tz),
+                tz=tz,
+                profile_name="adaptive",
+                organic_today=exog,
+                mc_trials=1000,
+            )
+            if exog >= 200:
+                self.assertEqual(pl.target_synthetic_today, 0)
+                self.assertTrue(pl.stood_down)
+            else:
+                self.assertLessEqual(exog + pl.target_synthetic_today, 200)
+                self.assertLessEqual(pl.target_synthetic_today, 200)
 
-        # Verify 220 slices have 0 duplicate messages and compact O(1) stratum JSON (< 2048 bytes)
-        plan_220 = planner.optimize_daily_plan(
+        # 3) Verify 180 slices have 0 duplicate messages and compact O(1) stratum JSON (< 2048 bytes)
+        plan_180 = planner.optimize_daily_plan(
             report=report,
             target_date_str="2026-12-16",
-            now_dt=datetime(2026, 12, 16, 20, 19, 0, tzinfo=tz),
+            now_dt=datetime(2026, 12, 16, 17, 15, 0, tzinfo=tz),
             tz=tz,
             profile_name="adaptive",
-            forced_commits=220,
+            forced_commits=180,
             mc_trials=1000,
         )
         adapter = OfflineSyntheticAdapter(end_date_str="2026-12-16")
         digest = adapter.fetch_tech_digest(cfg["digest_topics"], "2026-12-16")
         slices = plan_commit_slices(
-            plan=plan_220,
+            plan=plan_180,
             report=report,
             digest=digest,
             user="tanbaycu",
-            updated_vn=datetime(2026, 12, 16, 20, 19, 0, tzinfo=tz),
+            updated_vn=datetime(2026, 12, 16, 17, 15, 0, tzinfo=tz),
             audit_14d=[(o.day, o.count) for o in obs[-14:]],
             used_messages=set(),
         )
-        self.assertEqual(len(slices), 220)
-        self.assertEqual(len({s.message for s in slices}), 220)
+        self.assertEqual(len(slices), 180)
+        self.assertEqual(len({s.message for s in slices}), 180)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             slices[100].apply_fn(root)
             st_file = root / "data" / "telemetry" / "qmc_stratum_state.json"
             self.assertTrue(st_file.exists())
             self.assertLess(st_file.stat().st_size, 2048)
+
+    def test_regression_no_midday_escalation_and_quiet_hours(self) -> None:
+        cfg = load_config(Path(__file__).resolve().parent.parent / "config.json")
+        tz = get_vn_tz()
+
+        # Regression 1: Delayed cron waking up at 01:30 AM VN must NOT fire morning commits
+        ratios = cfg["quant"]["checkpoint_ratios"]
+        t_midnight_delayed = datetime(2026, 12, 18, 1, 30, 0, tzinfo=tz)
+        cp_quiet, due_quiet = commits_due_now(120, 0, t_midnight_delayed, ratios, force_full=False)
+        self.assertEqual(cp_quiet, "quiet_hours")
+        self.assertEqual(due_quiet, 0)
+
+        # Regression 2: Excluding partial today (< today_str) prevents L2 -> L3 -> L4 target jump
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            targets_seen: list[int] = []
+            for partial_today_cnt, hour in ((5, 7), (120, 12), (350, 17)):
+                adapter = OfflineSyntheticAdapter(
+                    end_date_str="2026-12-18",
+                    days=90,
+                    organic_today=partial_today_cnt,
+                )
+                engine = AutoGreenEngine(repo_dir=repo, config=cfg, adapter=adapter)
+                rep, _, _ = engine._fit_report(exclude_from_date="2026-12-18")
+                self.assertTrue(all(o.day < "2026-12-18" for o in rep.observations))
+                pl = engine.planner.optimize_daily_plan(
+                    report=rep,
+                    target_date_str="2026-12-18",
+                    now_dt=datetime(2026, 12, 18, hour, 20, 0, tzinfo=tz),
+                    tz=tz,
+                    profile_name="adaptive",
+                    organic_today=0,
+                    mc_trials=1000,
+                )
+                targets_seen.append(pl.target_synthetic_today)
+
+            # All 3 checkpoints MUST compute the exact same daily target (zero mid-day ratcheting)
+            self.assertEqual(len(set(targets_seen)), 1)
 
 
 class TestEndToEndTempGitRepo(unittest.TestCase):
