@@ -113,3 +113,4 @@
 {"date_vn":"2026-12-18","kind":"ridge_feature_trace","feature":"cos_wk_3","weight":0.032927,"lambda":10.0,"rank":8}
 {"date_vn":"2026-12-18","kind":"ridge_feature_trace","feature":"sin_month","weight":0.013831,"lambda":10.0,"rank":9}
 {"date_vn":"2026-12-18","kind":"ridge_feature_trace","feature":"cos_month","weight":0.071573,"lambda":10.0,"rank":10}
+{"date_vn":"2026-12-18","kind":"ridge_feature_trace","feature":"is_weekend","weight":0.062031,"lambda":10.0,"rank":11}
