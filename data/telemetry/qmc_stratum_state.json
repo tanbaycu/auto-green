@@ -2,19 +2,19 @@
   "date_vn": "2026-12-18",
   "checkpoint": "afternoon",
   "profile": "adaptive",
-  "domain": "quant(tikhonov)",
-  "stratum": 82,
+  "domain": "quant(ergodic)",
+  "stratum": 83,
   "batch_size": 178,
   "mc_trials": 25000,
   "halton_u4": [
-    0.628479,
-    0.966367,
-    0.918592,
-    0.123103
+    0.378479,
+    0.01575,
+    0.158592,
+    0.265961
   ],
-  "tikhonov_proj": 296.8887,
+  "tikhonov_proj": 243.2215,
   "ergodic_expectation": 1.89161,
   "spectral_gap": 0.06653,
-  "hawkes_intensity": 2.10109,
+  "hawkes_intensity": 1.65229,
   "best_loss": 0.02613
 }
