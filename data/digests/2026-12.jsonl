@@ -115,3 +115,4 @@
 {"date_vn":"2026-12-18","kind":"ridge_feature_trace","feature":"cos_month","weight":0.071573,"lambda":10.0,"rank":10}
 {"date_vn":"2026-12-18","kind":"ridge_feature_trace","feature":"is_weekend","weight":0.062031,"lambda":10.0,"rank":11}
 {"date_vn":"2026-12-18","kind":"ridge_feature_trace","feature":"lag1_log","weight":0.344872,"lambda":10.0,"rank":12}
+{"date_vn":"2026-12-18","kind":"ridge_feature_trace","feature":"ma7_log","weight":0.519601,"lambda":10.0,"rank":13}
