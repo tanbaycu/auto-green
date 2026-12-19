@@ -1,3 +1,4 @@
 date_vn,weekday,organic_count,synthetic_count,ridge_pred,markov_state,spectral_gap,mc_loss,source_mode
 2026-12-17,Thu,203,459,190.38,L4,0.0669,0.02615,live
 2026-12-18,Fri,63,387,250.20,L4,0.0665,0.02613,live
+2026-12-19,Sat,59,8,310.49,L4,0.0665,0.32601,live
